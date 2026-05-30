@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang Quản Trị Nhà Hàng - Đồ Án Cloud</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-dark text-light">
+
+    <nav class="navbar navbar-expand-lg navbar-danger bg-black border-bottom border-secondary">
+        <div class="container">
+            <a class="navbar-brand text-danger fw-bold" href="#">⚙️ Cloud Restaurant Admin</a>
+            <a href="index.html" class="btn btn-outline-light btn-sm">Xem Trang Chủ</a>
+        </div>
+    </nav>
+
+    <div class="container my-5">
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <div class="card bg-secondary text-white shadow">
+                    <div class="card-header bg-danger">
+                        <h5 class="mb-0">➕ Thêm Món Ăn Mới</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="addMenuForm">
+                            <div class="mb-3">
+                                <label class="form-label">Tên món ăn:</label>
+                                <input type="text" class="form-control" id="foodName" required placeholder="Ví dụ: Lẩu Thái">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Giá tiền (VNĐ):</label>
+                                <input type="number" class="form-control" id="foodPrice" required placeholder="Ví dụ: 250000">
+                            </div>
+                            <button type="submit" class="btn btn-danger w-100">Cập Nhật Vào DB</button>
+                        </form>
+                        <div id="menuMsg" class="mt-3 alert d-none"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                <div class="card bg-secondary text-white shadow">
+                    <div class="card-header bg-info text-dark d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">📑 Danh Sách Khách Đặt Bàn</h5>
+                        <button class="btn btn-dark btn-sm" onclick="fetchBookings()">Tải lại dữ liệu</button>
+                    </div>
+                    <div class="card-body">
+                        <div id="bookingLoading" class="text-center py-3">
+                            <div class="spinner-border text-info" role="status"></div>
+                        </div>
+
+                        <table class="table table-dark table-striped table-hover d-none" id="bookingTable">
+                            <thead>
+                                <tr>
+                                    <th>STT</th>
+                                    <th>Tên Khách</th>
+                                    <th>Số Điện Thoại</th>
+                                    <th>Số Lượng</th>
+                                    <th>Thời Gian</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bookingBody">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            fetchBookings();
+        });
+
+        // 1. Hàm lấy danh sách khách đặt bàn từ Database qua API Backend
+        async function fetchBookings() {
+            try {
+                const response = await fetch('/api/danh-sach-dat-ban');
+                const data = await response.json();
+                
+                const table = document.getElementById('bookingTable');
+                const body = document.getElementById('bookingBody');
+                const loading = document.getElementById('bookingLoading');
+
+                body.innerHTML = '';
+                if(data.length === 0) {
+                    body.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Chưa có lượt đặt bàn nào.</td></tr>`;
+                } else {
+                    data.forEach((b, index) => {
+                        // Định dạng lại thời gian cho dễ nhìn
+                        const time = new Date(b.ngay_dat).toLocaleString('vi-VN');
+                        body.innerHTML += `
+                            <tr>
+                                <td>${index + 1}</td>
+                                <td><span class="text-info font-weight-bold">${b.ten_khach}</span></td>
+                                <td>${b.sdt}</td>
+                                <td><span class="badge bg-warning text-dark">${b.so_luong} người</span></td>
+                                <td><small class="text-muted">${time}</small></td>
+                            </tr>
+                        `;
+                    });
+                }
+                loading.classList.add('d-none');
+                table.classList.remove('d-none');
+            } catch (error) {
+                console.error("Lỗi lấy danh sách đặt bàn:", error);
+                document.getElementById('bookingLoading').innerHTML = "<p class='text-danger'>Lỗi kết nối API Server!</p>";
+            }
+        }
+
+        // 2. Hàm xử lý gửi form Thêm món ăn mới vào DB
+        document.getElementById('addMenuForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const ten_mon = document.getElementById('foodName').value;
+            const gia = document.getElementById('foodPrice').value;
+            const msg = document.getElementById('menuMsg');
+
+            try {
+                const response = await fetch('/api/them-mon', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ten_mon, gia })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    msg.className = "mt-3 alert alert-success";
+                    msg.innerText = "➕ Đã thêm món mới vào Database thành công!";
+                    document.getElementById('addMenuForm').reset();
+                } else {
+                    msg.className = "mt-3 alert alert-danger";
+                    msg.innerText = "Lỗi: " + result.error;
+                }
+            } catch (error) {
+                msg.className = "mt-3 alert alert-danger";
+                msg.innerText = "Không thể kết nối Server.";
+            }
+            msg.classList.remove('d-none');
+        });
+    </script>
+</body>
+</html>
